@@ -1,0 +1,16 @@
+[package]
+name = "kvstore"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "A key-value database with an append-only log, crash recovery and compaction, spoken to like Redis"
+license = "MIT"
+repository = "https://github.com/LEONARD-CCNA/kvstore"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = true

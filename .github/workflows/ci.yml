@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: cargo build --release
+      - name: Use it with Redis's own tools
+        run: |
+          sudo apt-get install -y --no-install-recommends redis-tools > /dev/null
+          ./target/release/kvstore serve --dir /tmp/kv & pid=$!
+          sleep 1
+          kv() { redis-cli -p 6380 "$@"; }
+          kv set city Nairobi; kv get city; kv incrby visits 5; kv keys '*'
+          test "$(kv get city)" = Nairobi
+          redis-benchmark -p 6380 -t set,get,incr -n 100000 -c 50 -d 100 -q
+          redis-benchmark -p 6380 -t set,get -n 200000 -c 50 -d 100 -P 16 -r 100000 -q
+          kv info
+          kill -9 $pid; sleep 0.5
+          ./target/release/kvstore serve --dir /tmp/kv & sleep 1
+          test "$(kv get city)" = Nairobi
+          echo "freed $(kv compact) bytes"; kv info
+          test "$(kv get city)" = Nairobi
